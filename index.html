@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analisi Calcio Live</title>
+  <style>
+    body{margin:0;background:#f1f5f9;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif}
+    .wrap{max-width:900px;margin:0 auto;padding:14px}
+    .card{background:#fff;border-radius:20px;padding:14px;box-shadow:0 1px 8px rgba(0,0,0,.06);margin-bottom:12px}
+    h1,h2,p{margin:0}.sub,.muted{color:#64748b}.sub{font-size:14px;margin-top:4px}.muted{font-size:12px}
+    .menu{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+    .menu button{padding:14px 6px;border:none;border-radius:14px;background:#e2e8f0;color:#0f172a;font-weight:700;font-size:13px;cursor:pointer}
+    .menu button.active{background:#0f172a;color:#fff}
+    .section{display:none}.section.active{display:block}
+    .grid2,.grid3,.grid4{display:grid;gap:10px}.grid2{grid-template-columns:1fr 1fr}.grid3{grid-template-columns:1fr 1fr 1fr}.grid4{grid-template-columns:1fr 1fr 1fr 1fr}
+    @media(max-width:800px){.grid4,.grid3,.grid2{grid-template-columns:1fr 1fr}}
+    @media(max-width:560px){.grid4,.grid3,.grid2{grid-template-columns:1fr}.menu{grid-template-columns:repeat(3,1fr)}}
+    label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+    input,select,button{font:inherit} input,select{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:14px;box-sizing:border-box;background:#fff}
+    .btn{width:100%;padding:12px 14px;border:none;border-radius:14px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer}.btn.secondary{background:#e2e8f0;color:#0f172a}
+    .stat{font-size:24px;font-weight:800}.item{border:1px solid #e5e7eb;border-radius:16px;padding:12px;margin-top:10px}
+    .flex{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.badge{display:inline-block;background:#e2e8f0;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
+    .danger{background:#fee2e2;color:#991b1b}.ok{background:#ecfdf5;color:#065f46}
+    .progress{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden}.bar{height:10px;background:#0f172a;border-radius:999px}
+    .formbadges span{display:inline-block;margin-right:4px;padding:4px 8px;border-radius:999px;font-size:12px;font-weight:700}
+    .W{background:#0f172a;color:#fff}.D{background:#e2e8f0;color:#0f172a}.L{background:#fff;border:1px solid #cbd5e1;color:#0f172a}
+    .tiny{font-size:11px;color:#64748b}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card"><div class="flex"><div><h1>Analisi Calcio Live</h1><div class="sub">Fix 3: nessun redirect SPA</div></div><div class="badge">FIX 3</div></div></div>
+
+  <div class="grid4">
+    <div class="card"><div class="muted">Partite live / oggi</div><div id="statToday" class="stat">-</div></div>
+    <div class="card"><div class="muted">Campionati caricati</div><div id="statCompetitions" class="stat">-</div></div>
+    <div class="card"><div class="muted">Prob. casa implicita</div><div id="statHomePct" class="stat">-</div></div>
+    <div class="card"><div class="muted">Filtro attivo</div><div id="statCompName" class="stat">-</div></div>
+  </div>
+
+  <div class="card">
+    <div class="grid3">
+      <div><label>Campionato</label><select id="competitionSelect"></select></div>
+      <div><label>Data</label><input id="matchDate" type="date"></div>
+      <div><label>Ricerca</label><input id="searchText" placeholder="Squadra o partita"></div>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <button class="btn" id="refreshBtn" type="button">Aggiorna dati live</button>
+      <button class="btn secondary" id="loadStandingsBtn" type="button">Carica classifica</button>
+    </div>
+  </div>
+
+  <div class="menu">
+    <button id="tabDashboard" type="button">Dashboard</button>
+    <button id="tabPartite" type="button">Partite</button>
+    <button id="tabConfronto" type="button">Confronto</button>
+    <button id="tabClassifica" type="button">Classifica</button>
+    <button id="tabInfo" type="button">Info</button>
+  </div>
+
+  <div id="secDashboard" class="section active"><div class="card"><h2>Partite live / giornata</h2><div id="dashboardMatches"></div></div></div>
+  <div id="secPartite" class="section"><div class="card"><h2>Archivio live</h2><div id="matchesList"></div></div></div>
+  <div id="secConfronto" class="section"><div class="card"><h2>Confronto partita</h2><div class="grid2"><div><label>Casa</label><select id="selectedHome"></select></div><div><label>Trasferta</label><select id="selectedAway"></select></div></div><div id="compareBox" style="margin-top:10px"></div></div></div>
+  <div id="secClassifica" class="section"><div class="card"><h2>Classifica</h2><div id="standingsBox"></div></div></div>
+  <div id="secInfo" class="section"><div class="card ok">Questa versione elimina completamente i redirect SPA: le funzioni Netlify non vengono più riscritte verso index.html.</div></div>
+</div>
+
+<script>
+const COMPETITIONS = [
+  { code: "SA", name: "Serie A" },
+  { code: "PL", name: "Premier League" },
+  { code: "PD", name: "La Liga" },
+  { code: "BL1", name: "Bundesliga" },
+  { code: "FL1", name: "Ligue 1" },
+  { code: "CL", name: "Champions League" }
+];
+let currentMatches = [];
+let currentStandings = [];
+let selectedCompetition = "SA";
+
+function esc(v){ return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;"); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function formBadges(form){ if (!form) return '<div class="tiny">Forma non disponibile</div>'; const arr = String(form).replace(/,/g,"").trim().split(""); return '<div class="formbadges">' + arr.map(f => '<span class="'+f+'">'+f+'</span>').join('') + '</div>'; }
+function progress(label,val){ return '<div style="margin-top:10px"><div class="flex"><div>'+label+'</div><div>'+val+'%</div></div><div class="progress"><div class="bar" style="width:'+val+'%"></div></div></div>'; }
+function normalize(values){ const sum = values.reduce((a,b)=>a+b,0); return values.map(v => Math.round((v/sum)*100)); }
+function activate(name){ ["Dashboard","Partite","Confronto","Classifica","Info"].forEach(n => { document.getElementById("tab"+n).classList.remove("active"); document.getElementById("sec"+n).classList.remove("active"); }); document.getElementById("tab"+name).classList.add("active"); document.getElementById("sec"+name).classList.add("active"); }
+async function localApi(path){ const res = await fetch(path); if (!res.ok){ const txt = await res.text(); throw new Error("HTTP " + res.status + " - " + txt); } return await res.json(); }
+function buildCompetitionSelect(){ const select = document.getElementById("competitionSelect"); select.innerHTML = COMPETITIONS.map(c => '<option value="'+c.code+'"'+(c.code===selectedCompetition?' selected':'')+'>'+c.name+'</option>').join(""); }
+function teamOptions(selected){ const teams = []; currentMatches.forEach(m => { if (m.homeTeam) teams.push({ id: m.homeTeam.id, name: m.homeTeam.name }); if (m.awayTeam) teams.push({ id: m.awayTeam.id, name: m.awayTeam.name }); }); const uniq = Array.from(new Map(teams.map(t => [t.id, t])).values()); if (!uniq.length) return '<option value="">Nessuna squadra</option>'; return uniq.map(t => '<option value="'+t.id+'"'+(String(selected)===String(t.id)?' selected':'')+'>'+esc(t.name)+'</option>').join(""); }
+function renderStats(){ document.getElementById("statToday").textContent = currentMatches.length || 0; document.getElementById("statCompetitions").textContent = COMPETITIONS.length; const first = currentMatches.find(m => m.odds && m.odds.homeWin); document.getElementById("statHomePct").textContent = first ? Math.round((1 / Number(first.odds.homeWin)) * 100) + "%" : "-"; const comp = COMPETITIONS.find(c => c.code === selectedCompetition); document.getElementById("statCompName").textContent = comp ? comp.name : "-"; }
+function renderMatches(){
+  const q = (document.getElementById("searchText").value || "").toLowerCase();
+  const rows = currentMatches.filter(m => [m.homeTeam?.name, m.awayTeam?.name, m.status, m.utcDate].join(" ").toLowerCase().includes(q));
+  const html = rows.map(m => {
+    const scoreH = m.score?.fullTime?.home ?? m.score?.halfTime?.home ?? "-";
+    const scoreA = m.score?.fullTime?.away ?? m.score?.halfTime?.away ?? "-";
+    const o1 = Number(m.odds?.homeWin || 0), ox = Number(m.odds?.draw || 0), o2 = Number(m.odds?.awayWin || 0);
+    let probs = "-";
+    if (o1 && ox && o2){ let arr = normalize([1/o1, 1/ox, 1/o2]); let hp = arr[0], dp = arr[1], ap = arr[2]; const total = hp+dp+ap; if (total !== 100) hp += 100-total; probs = hp + " / " + dp + " / " + ap; }
+    return '<div class="item"><div class="flex"><div><strong>'+esc(m.homeTeam?.name)+' vs '+esc(m.awayTeam?.name)+'</strong><div class="muted">'+esc(m.utcDate?.replace("T"," ").slice(0,16) || "")+' · '+esc(m.status || "")+'</div></div><div class="badge">'+scoreH+' - '+scoreA+'</div></div><div class="grid3" style="margin-top:10px"><div class="item">1<br><strong>'+(m.odds?.homeWin || "-")+'</strong></div><div class="item">X<br><strong>'+(m.odds?.draw || "-")+'</strong></div><div class="item">2<br><strong>'+(m.odds?.awayWin || "-")+'</strong></div></div><div class="grid2" style="margin-top:10px"><div class="item">Prob. 1/X/2<br><strong>'+probs+'</strong></div><div class="item">Matchday<br><strong>'+(m.matchday || "-")+'</strong></div></div></div>';
+  }).join("");
+  document.getElementById("matchesList").innerHTML = html || '<div class="muted">Nessuna partita trovata.</div>';
+  document.getElementById("dashboardMatches").innerHTML = html || '<div class="muted">Nessun dato disponibile.</div>';
+  const sh = document.getElementById("selectedHome").value, sa = document.getElementById("selectedAway").value;
+  document.getElementById("selectedHome").innerHTML = teamOptions(sh);
+  document.getElementById("selectedAway").innerHTML = teamOptions(sa);
+}
+function renderStandings(){
+  if (!currentStandings.length){ document.getElementById("standingsBox").innerHTML = '<div class="muted">Classifica non caricata.</div>'; return; }
+  const html = currentStandings.map(r => '<div class="item"><div class="flex"><div><strong>'+r.position+'. '+esc(r.team?.name)+'</strong><div class="muted">Pt '+r.points+' · G '+r.playedGames+'</div></div><div class="badge">GF '+r.goalsFor+' / GS '+r.goalsAgainst+'</div></div><div class="tiny" style="margin-top:8px">Diff. reti: '+r.goalDifference+' · Ultime: '+esc(r.form || "-")+'</div></div>').join("");
+  document.getElementById("standingsBox").innerHTML = html;
+}
+function renderComparison(){
+  const homeId = String(document.getElementById("selectedHome").value || ""), awayId = String(document.getElementById("selectedAway").value || "");
+  const homeRow = currentStandings.find(r => String(r.team?.id) === homeId), awayRow = currentStandings.find(r => String(r.team?.id) === awayId);
+  if (!homeRow || !awayRow){ document.getElementById("compareBox").innerHTML = '<div class="muted">Carica partite e classifica del campionato selezionato.</div>'; return; }
+  const hp = Math.max(1, homeRow.points + homeRow.goalDifference + homeRow.goalsFor + 3), ap = Math.max(1, awayRow.points + awayRow.goalDifference + awayRow.goalsFor), dp = 18 + Math.max(0, 10 - Math.abs(hp - ap));
+  let arr = normalize([hp, dp, ap]); let h = arr[0], d = arr[1], a = arr[2]; const total = h+d+a; if (total !== 100) h += 100-total;
+  document.getElementById("compareBox").innerHTML = '<div class="grid2"><div class="item"><strong>'+esc(homeRow.team?.name)+'</strong><div class="muted">Pos. '+homeRow.position+' · Pt '+homeRow.points+'</div>'+formBadges(homeRow.form || "")+'<div class="tiny">GF '+homeRow.goalsFor+' · GS '+homeRow.goalsAgainst+' · Diff '+homeRow.goalDifference+'</div></div><div class="item"><strong>'+esc(awayRow.team?.name)+'</strong><div class="muted">Pos. '+awayRow.position+' · Pt '+awayRow.points+'</div>'+formBadges(awayRow.form || "")+'<div class="tiny">GF '+awayRow.goalsFor+' · GS '+awayRow.goalsAgainst+' · Diff '+awayRow.goalDifference+'</div></div></div>' + progress("1", h) + progress("X", d) + progress("2", a);
+}
+async function loadMatches(){ selectedCompetition = document.getElementById("competitionSelect").value || "SA"; const date = document.getElementById("matchDate").value || todayISO(); const data = await localApi('/.netlify/functions/matches?competition='+encodeURIComponent(selectedCompetition)+'&date='+encodeURIComponent(date)); currentMatches = data.matches || []; }
+async function loadStandings(){ selectedCompetition = document.getElementById("competitionSelect").value || "SA"; const data = await localApi('/.netlify/functions/standings?competition='+encodeURIComponent(selectedCompetition)); currentStandings = data.table || []; }
+async function refreshAll(){ document.getElementById("dashboardMatches").innerHTML = '<div class="muted">Caricamento in corso...</div>'; try{ await loadMatches(); try{ await loadStandings(); } catch(e){ currentStandings = []; } renderStats(); renderMatches(); renderStandings(); renderComparison(); } catch(e){ document.getElementById("dashboardMatches").innerHTML = '<div class="card danger">Errore: '+esc(e.message)+'</div>'; } }
+document.getElementById("tabDashboard").onclick = () => activate("Dashboard");
+document.getElementById("tabPartite").onclick = () => activate("Partite");
+document.getElementById("tabConfronto").onclick = () => activate("Confronto");
+document.getElementById("tabClassifica").onclick = () => activate("Classifica");
+document.getElementById("tabInfo").onclick = () => activate("Info");
+document.getElementById("competitionSelect").onchange = refreshAll;
+document.getElementById("matchDate").onchange = refreshAll;
+document.getElementById("searchText").oninput = renderMatches;
+document.getElementById("refreshBtn").onclick = refreshAll;
+document.getElementById("loadStandingsBtn").onclick = async () => { try{ await loadStandings(); renderStandings(); renderComparison(); activate("Classifica"); } catch(e){ document.getElementById("standingsBox").innerHTML = '<div class="card danger">Errore classifica: '+esc(e.message)+'</div>'; } };
+document.getElementById("selectedHome").onchange = renderComparison;
+document.getElementById("selectedAway").onchange = renderComparison;
+document.getElementById("matchDate").value = todayISO();
+buildCompetitionSelect();
+refreshAll();
+activate("Dashboard");
+</script>
+</body>
+</html>
